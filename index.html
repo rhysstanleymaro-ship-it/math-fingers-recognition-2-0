@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CALC // VISION</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1c15;
+    --bg2: #0a1610;
+    --panel: #142a20;
+    --panel-soft: #17301f;
+    --line: #24402f;
+    --accent: #5fa87c;
+    --accent-soft: #8fcaa6;
+    --gold: #dcbf7c;
+    --text: #ecf3ec;
+    --text-dim: #86a091;
+    --warn: #e08a7d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 20% -10%, rgba(95,168,124,0.10), transparent 45%),
+      radial-gradient(circle at 90% 15%, rgba(220,191,124,0.06), transparent 40%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 26px 16px 60px;
+  }
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 1.6rem;
+    letter-spacing: 0.01em;
+    color: var(--text);
+    margin: 0;
+  }
+  h1 span { color: var(--accent-soft); }
+  .tagline {
+    color: var(--text-dim);
+    font-size: 0.82rem;
+    margin: 4px 0 24px;
+    letter-spacing: 0.02em;
+  }
+
+  .screen { display: none; width: 100%; max-width: 440px; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+  .prompt {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-soft);
+    text-align: center;
+    margin: 4px 0 14px;
+  }
+
+  .digit-select {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 10px;
+  }
+  .digit-btn {
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--accent-soft);
+    font-family: 'Fraunces', serif;
+    font-size: 1.4rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .digit-btn:active { background: var(--panel-soft); transform: scale(0.95); }
+
+  /* --- camera stage --- */
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #000;
+    border: 1px solid var(--line);
+    box-shadow: 0 0 0 1px rgba(95,168,124,0.08), 0 18px 40px rgba(0,0,0,0.4);
+  }
+  video, #overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+  }
+  video.mirrored, #overlay.mirrored { transform: scaleX(-1); }
+
+  .corner {
+    position: absolute;
+    width: 20px; height: 20px;
+    border: 1.5px solid var(--accent-soft);
+    opacity: 0.55;
+    z-index: 5;
+    border-radius: 3px;
+  }
+  .corner.tl { top: 10px; left: 10px; border-right: none; border-bottom: none; }
+  .corner.tr { top: 10px; right: 10px; border-left: none; border-bottom: none; }
+  .corner.bl { bottom: 10px; left: 10px; border-right: none; border-top: none; }
+  .corner.br { bottom: 10px; right: 10px; border-left: none; border-top: none; }
+
+  .cam-controls {
+    position: absolute;
+    top: 10px; right: 10px;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  .switch-btn {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: rgba(10,22,16,0.7);
+    border: 1px solid var(--accent-soft);
+    color: var(--accent-soft);
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .cam-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    color: var(--accent-soft);
+    background: rgba(10,22,16,0.7);
+    padding: 3px 6px;
+    border-radius: 6px;
+    text-transform: uppercase;
+  }
+
+  /* --- live read HUD (ring + candidate) --- */
+  .read-hud {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 18px;
+    width: 100%;
+  }
+  .ring-wrap { position: relative; width: 74px; height: 74px; flex-shrink: 0; }
+  .ring-wrap svg { transform: rotate(-90deg); width: 74px; height: 74px; }
+  .ring-bg { fill: none; stroke: var(--line); stroke-width: 5; }
+  .ring-fg { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round;
+    stroke-dasharray: 213.6; stroke-dashoffset: 213.6; transition: stroke-dashoffset 0.08s linear, stroke 0.2s ease; }
+  .ring-value {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Fraunces', serif; font-size: 1.5rem; font-weight: 600; color: var(--text);
+  }
+  .read-state {
+    flex: 1;
+  }
+  .read-state .label {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .read-state .label.locked { color: var(--gold); }
+  .read-state .label.confirming { color: var(--accent-soft); }
+  .read-state .sub { font-size: 0.72rem; color: var(--text-dim); margin-top: 2px; }
+
+  .expression {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 1.7rem;
+    color: var(--text);
+    letter-spacing: 0.02em;
+    text-align: center;
+    margin-top: 20px;
+    min-height: 2.2rem;
+    word-break: break-all;
+  }
+  .expression .sym { color: var(--accent-soft); }
+  .expression .ghost { color: var(--line); }
+
+  .result-banner {
+    font-family: 'Fraunces', serif;
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: var(--gold);
+    text-align: center;
+    margin: 8px 0;
+    animation: pop 0.35s ease;
+  }
+  .result-banner.warn { color: var(--warn); font-size: 1.2rem; font-family: 'Inter', sans-serif; font-weight: 600; }
+  @keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  button.action {
+    font-family: 'Inter', sans-serif;
+    background: var(--panel);
+    color: var(--accent-soft);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 18px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    margin-top: 14px;
+  }
+  button.action.primary { background: var(--accent); color: #06140d; border: none; }
+
+  .guide {
+    width: 100%;
+    max-width: 440px;
+    margin-top: 30px;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+  .guide h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--text);
+    margin: 0 0 12px;
+    text-align: center;
+  }
+  .guide-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .g-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+  .g-card .emoji { font-size: 1.6rem; display: block; }
+  .g-card .name { font-size: 0.76rem; color: var(--accent-soft); margin: 5px 0 2px; font-weight: 600; }
+  .g-card .desc { font-size: 0.68rem; color: var(--text-dim); line-height: 1.35; }
+  .g-note {
+    grid-column: 1 / -1;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+  <h1>CALC <span>//</span> VISION</h1>
+  <p class="tagline">show fingers. make a sign. get your answer.</p>
+
+  <!-- ===== SCREEN 1: digit length select ===== -->
+  <div class="screen active" id="screenSelect">
+    <p class="prompt">How many digits per number?</p>
+    <div class="digit-select" id="digitSelect"></div>
+  </div>
+
+  <!-- ===== SCREEN 2: camera + calculation ===== -->
+  <div class="screen" id="screenCalc">
+    <p class="prompt" id="promptText">show digit 1</p>
+
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+      <div class="cam-controls">
+        <button class="switch-btn" id="switchCamBtn" title="Switch camera">⟳</button>
+        <span class="cam-label" id="camLabel">FRONT</span>
+      </div>
+    </div>
+
+    <div class="read-hud">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 74 74">
+          <circle class="ring-bg" cx="37" cy="37" r="34"></circle>
+          <circle class="ring-fg" id="ringFg" cx="37" cy="37" r="34"></circle>
+        </svg>
+        <div class="ring-value" id="ringValue">–</div>
+      </div>
+      <div class="read-state">
+        <div class="label" id="stateLabel">scanning</div>
+        <div class="sub" id="stateSub">hold your hand steady</div>
+      </div>
+    </div>
+
+    <div class="expression" id="expression">_</div>
+
+    <div class="result-banner" id="resultBanner" style="display:none;"></div>
+
+    <button class="action primary" id="equalsBtn" style="display:none;">🟰 Show answer</button>
+    <button class="action" id="resetBtn">↺ New calculation</button>
+  </div>
+
+  <!-- ===== Always-visible gesture guide ===== -->
+  <div class="guide">
+    <h2>Hand Pose Guide</h2>
+    <div class="guide-grid">
+      <div class="g-card" style="grid-column:1/-1;"><span class="emoji">✌️🤏</span><div class="name">ADDITION +</div><div class="desc">Two hands, each with only the index finger up, tips touching</div></div>
+      <div class="g-card"><span class="emoji">✋↔️</span><div class="name">SUBTRACTION −</div><div class="desc">One hand, turned sideways, palm to camera</div></div>
+      <div class="g-card"><span class="emoji">🤞</span><div class="name">MULTIPLY ×</div><div class="desc">Index + middle finger, crossed</div></div>
+      <div class="g-card"><span class="emoji">🤘</span><div class="name">DIVIDE ÷</div><div class="desc">Index + pinky up, rest folded</div></div>
+      <div class="g-card" style="grid-column:1/-1;"><span class="emoji">✋</span><div class="name">EQUALS =</div><div class="desc">Open palm, all 5 fingers up — or tap the button</div></div>
+      <div class="g-note">Digits 0–9: count normally on your fingers, two hands for 6–9. Hold each pose still until the ring fills — it locks briefly after, so change your hand only once you see it lock.</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+  <script>
+    const video = document.getElementById('video');
+    const overlay = document.getElementById('overlay');
+    const octx = overlay.getContext('2d');
+    const screenSelect = document.getElementById('screenSelect');
+    const screenCalc = document.getElementById('screenCalc');
+    const expressionEl = document.getElementById('expression');
+    const promptEl = document.getElementById('promptText');
+    const resultBanner = document.getElementById('resultBanner');
+    const equalsBtn = document.getElementById('equalsBtn');
+    const switchCamBtn = document.getElementById('switchCamBtn');
+    const camLabel = document.getElementById('camLabel');
+    const ringFg = document.getElementById('ringFg');
+    const ringValue = document.getElementById('ringValue');
+    const stateLabel = document.getElementById('stateLabel');
+    const stateSub = document.getElementById('stateSub');
+
+    const RING_CIRC = 213.6;
+    const HOLD_MS = 600;   // how long a pose must be held to confirm
+    const LOCK_MS = 1000;  // freeze window right after confirming
+
+    const numberWords = ['zero','one','two','three','four','five','six','seven','eight','nine'];
+    const opSymbol = { add: '+', sub: '−', mul: '×', div: '÷' };
+    const opWord = { add: 'addition', sub: 'subtraction', mul: 'multiplication', div: 'division' };
+
+    // ---------------- state ----------------
+    let digitLength = null;
+    let phase = 'select'; // select | op1 | operator | op2 | equals | result
+    let op1 = [];
+    let op2 = [];
+    let operator = null;
+    let holdCandidate = null;
+    let holdStart = null;
+    let lockedUntil = 0;
+    let facingMode = 'user';
+    let camStream = null;
+    let rafId = null;
+
+    function speak(text) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1;
+      window.speechSynthesis.speak(u);
+    }
+
+    // build digit-length buttons 1..7
+    const digitSelect = document.getElementById('digitSelect');
+    for (let n = 1; n <= 7; n++) {
+      const b = document.createElement('button');
+      b.className = 'digit-btn';
+      b.textContent = n;
+      b.addEventListener('click', () => startCalculation(n));
+      digitSelect.appendChild(b);
+    }
+
+    function startCalculation(n) {
+      digitLength = n;
+      op1 = []; op2 = []; operator = null;
+      holdCandidate = null; holdStart = null; lockedUntil = 0;
+      resultBanner.style.display = 'none';
+      equalsBtn.style.display = 'none';
+      phase = 'op1';
+      screenSelect.classList.remove('active');
+      screenCalc.classList.add('active');
+      updateExpression();
+      setPrompt(`show digit 1 of ${digitLength} — number 1`);
+      speak('ready');
+      startCamera().then(() => { rafId = requestAnimationFrame(loop); });
+    }
+
+    function setPrompt(t) { promptEl.textContent = t; }
+
+    function updateExpression() {
+      const a = op1.join('') || '';
+      const aPad = '_'.repeat(Math.max(0, digitLength - op1.length));
+      const b = op2.join('') || '';
+      const bPad = phase === 'op2' || phase === 'equals' || phase === 'result'
+        ? '_'.repeat(Math.max(0, digitLength - op2.length)) : '';
+      let html = `<span>${a}</span><span class="ghost">${aPad}</span>`;
+      if (operator) html += ` <span class="sym">${opSymbol[operator]}</span> `;
+      if (phase === 'op2' || phase === 'equals' || phase === 'result') {
+        html += `<span>${b}</span><span class="ghost">${bPad}</span>`;
+      }
+      expressionEl.innerHTML = html || '_';
+    }
+
+    function finishOperand() {
+      if (phase === 'op1') {
+        phase = 'operator';
+        setPrompt('now show the operator sign');
+      } else if (phase === 'op2') {
+        phase = 'equals';
+        equalsBtn.style.display = 'inline-block';
+        setPrompt('show ✋ open palm, or tap show answer');
+      }
+      updateExpression();
+    }
+
+    function confirmDigit(d) {
+      if (phase === 'op1') {
+        op1.push(d);
+        speak(`${numberWords[d]}, confirmed`);
+        updateExpression();
+        if (op1.length >= digitLength) finishOperand();
+        else setPrompt(`show digit ${op1.length + 1} of ${digitLength} — number 1`);
+      } else if (phase === 'op2') {
+        op2.push(d);
+        speak(`${numberWords[d]}, confirmed`);
+        updateExpression();
+        if (op2.length >= digitLength) finishOperand();
+        else setPrompt(`show digit ${op2.length + 1} of ${digitLength} — number 2`);
+      }
+    }
+
+    function confirmOperator(op) {
+      operator = op;
+      speak(`${opWord[op]}, locked`);
+      phase = 'op2';
+      updateExpression();
+      setPrompt(`show digit 1 of ${digitLength} — number 2`);
+    }
+
+    function computeResult() {
+      const a = parseInt(op1.join(''), 10);
+      const b = parseInt(op2.join(''), 10);
+      let result;
+      if (operator === 'add') result = a + b;
+      else if (operator === 'sub') result = a - b;
+      else if (operator === 'mul') result = a * b;
+      else if (operator === 'div') {
+        if (b === 0) {
+          resultBanner.textContent = '⚠ Division by zero';
+          resultBanner.className = 'result-banner warn';
+          resultBanner.style.display = 'block';
+          speak("you can't divide by zero");
+          phase = 'result';
+          equalsBtn.style.display = 'none';
+          return;
+        }
+        result = a / b;
+        if (!Number.isInteger(result)) result = Math.round(result * 1000) / 1000;
+      }
+      resultBanner.textContent = result.toLocaleString();
+      resultBanner.className = 'result-banner';
+      resultBanner.style.display = 'block';
+      equalsBtn.style.display = 'none';
+      setPrompt('answer locked');
+      phase = 'result';
+      speak(`calculating. the answer is ${result}`);
+    }
+
+    equalsBtn.addEventListener('click', () => { if (phase === 'equals') computeResult(); });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      stopCameraTracks();
+      if (rafId) cancelAnimationFrame(rafId);
+      phase = 'select';
+      screenCalc.classList.remove('active');
+      screenSelect.classList.add('active');
+    });
+
+    // ---------------- geometry-based hand reading ----------------
+    // Orientation-independent: compares each fingertip's distance from the
+    // wrist to its base knuckle's distance from the wrist, instead of
+    // comparing raw Y coordinates (which breaks when the hand rotates).
+    function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+    function getExtendedMap(landmarks) {
+      const wrist = landmarks[0];
+      const pairs = { thumb: [4, 2], index: [8, 5], middle: [12, 9], ring: [16, 13], pinky: [20, 17] };
+      const ext = {};
+      for (const name in pairs) {
+        const [tipIdx, mcpIdx] = pairs[name];
+        ext[name] = dist(wrist, landmarks[tipIdx]) > dist(wrist, landmarks[mcpIdx]) * 1.15;
+      }
+      return ext;
+    }
+
+    function countDigitFromResults(results) {
+      const hands = results.multiHandLandmarks || [];
+      if (hands.length === 0) return null;
+      let total = 0;
+      hands.forEach((landmarks) => {
+        const e = getExtendedMap(landmarks);
+        total += Object.values(e).filter(Boolean).length;
+      });
+      return total > 9 ? null : total;
+    }
+
+    function classifyOperator(results) {
+      const hands = results.multiHandLandmarks || [];
+      if (hands.length === 2) {
+        const e0 = getExtendedMap(hands[0]);
+        const e1 = getExtendedMap(hands[1]);
+        const onlyIndex = (e) => e.index && !e.thumb && !e.middle && !e.ring && !e.pinky;
+        if (onlyIndex(e0) && onlyIndex(e1)) {
+          if (dist(hands[0][8], hands[1][8]) < 0.14) return 'add';
+        }
+      }
+      if (hands.length >= 1) {
+        const landmarks = hands[0];
+        const e = getExtendedMap(landmarks);
+
+        if (e.index && e.middle && !e.ring && !e.pinky) {
+          if (dist(landmarks[8], landmarks[12]) < 0.07) return 'mul';
+        }
+        if (e.index && e.pinky && !e.middle && !e.ring) return 'div';
+
+        const wrist = landmarks[0], middleMcp = landmarks[9];
+        const dx = Math.abs(middleMcp.x - wrist.x);
+        const dy = Math.abs(middleMcp.y - wrist.y);
+        if (dx > dy * 1.8 && e.index && e.middle && e.ring && e.pinky) return 'sub';
+      }
+      return null;
+    }
+
+    function isOpenPalm(results) {
+      const hands = results.multiHandLandmarks || [];
+      if (hands.length === 0) return false;
+      const e = getExtendedMap(hands[0]);
+      return e.thumb && e.index && e.middle && e.ring && e.pinky;
+    }
+
+    // ---------------- stabilization: scanning -> confirming -> locked ----------------
+    function updateHud(displayVal, progress, state) {
+      ringFg.style.strokeDashoffset = RING_CIRC * (1 - progress);
+      ringValue.textContent = displayVal === null ? '–' : displayVal;
+      stateLabel.textContent = state;
+      stateLabel.className = 'label' + (state === 'locked' ? ' locked' : state === 'confirming' ? ' confirming' : '');
+      ringFg.style.stroke = state === 'locked' ? 'var(--gold)' : 'var(--accent)';
+      stateSub.textContent =
+        state === 'scanning' ? 'hold your hand steady' :
+        state === 'confirming' ? 'hold still...' :
+        'locked — change your pose now';
+    }
+
+    function processCandidate(candidate, displayFn, onConfirm) {
+      const now = Date.now();
+      if (now < lockedUntil) {
+        updateHud(displayFn(holdCandidate), 1, 'locked');
+        return;
+      }
+      if (candidate === null || candidate === undefined) {
+        holdCandidate = null; holdStart = null;
+        updateHud(null, 0, 'scanning');
+        return;
+      }
+      if (candidate !== holdCandidate) { holdCandidate = candidate; holdStart = now; }
+      const progress = Math.min((now - holdStart) / HOLD_MS, 1);
+      updateHud(displayFn(candidate), progress, progress >= 1 ? 'locked' : 'confirming');
+      if (progress >= 1) {
+        onConfirm(candidate);
+        lockedUntil = now + LOCK_MS;
+      }
+    }
+
+    // ---------------- MediaPipe Hands ----------------
+    const handsModel = new Hands({
+      locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+    });
+    handsModel.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.6
+    });
+
+    handsModel.onResults((results) => {
+      overlay.width = video.videoWidth; overlay.height = video.videoHeight;
+      octx.clearRect(0, 0, overlay.width, overlay.height);
+
+      const now = Date.now();
+      const skeletonColor = now < lockedUntil ? '#dcbf7c' : (holdCandidate !== null ? '#8fcaa6' : '#eef3ee');
+      if (results.multiHandLandmarks) {
+        results.multiHandLandmarks.forEach((landmarks) => {
+          drawConnectors(octx, landmarks, Hands.HAND_CONNECTIONS, { color: skeletonColor, lineWidth: 2 });
+          drawLandmarks(octx, landmarks, { color: skeletonColor, radius: 2 });
+        });
+      }
+
+      if (phase === 'op1' || phase === 'op2') {
+        processCandidate(countDigitFromResults(results), (v) => v, confirmDigit);
+      } else if (phase === 'operator') {
+        processCandidate(classifyOperator(results), (v) => opSymbol[v] || '–', confirmOperator);
+      } else if (phase === 'equals') {
+        processCandidate(isOpenPalm(results) ? 'open' : null, () => '=', () => computeResult());
+      }
+    });
+
+    async function loop() {
+      if (video.readyState >= 2) await handsModel.send({ image: video });
+      rafId = requestAnimationFrame(loop);
+    }
+
+    // ---------------- camera (with front/back switch) ----------------
+    function stopCameraTracks() {
+      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+    }
+
+    async function startCamera() {
+      stopCameraTracks();
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } });
+      video.srcObject = camStream;
+      await new Promise((res) => { video.onloadedmetadata = res; });
+      await video.play();
+      const isFront = facingMode === 'user';
+      video.classList.toggle('mirrored', isFront);
+      overlay.classList.toggle('mirrored', isFront);
+      camLabel.textContent = isFront ? 'FRONT' : 'REAR';
+    }
+
+    switchCamBtn.addEventListener('click', async () => {
+      const prev = facingMode;
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      try { await startCamera(); }
+      catch (e) {
+        facingMode = prev;
+        setPrompt('that camera is not available on this device');
+      }
+    });
+  </script>
+</body>
+</html>
